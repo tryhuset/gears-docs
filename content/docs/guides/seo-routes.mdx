@@ -230,7 +230,7 @@ public async getStoryblokLinksGoogleSitemap(
 ): Promise<RawResponsePage>;
 ```
 
-Inside, the controller:
+For product and page sitemaps, the controller:
 
 1. Fetches products (Centra) or stories (Storyblok) for the site slug.
 2. Filters out anything with `globalNoIndex` or a draft flag.
@@ -248,6 +248,45 @@ Inside, the controller:
 4. Returns `{ content, contentType: "application/xml", statusCode: 200 }`.
 
 The sitemap index (`getGoogleSitemapIndex`) emits just two child entries built off `frontend.fallbackBaseUrl` — `/sitemap/products` and `/sitemap/links` — not one pair per market. The per-market slug is resolved downstream when each child sitemap is requested.
+
+### Content signals in robots.txt
+
+[Content Signals](https://contentsignals.org/) let a client state how crawlers may use its content. Crawlers decide whether to honor these preferences. The existing `Allow` and `Disallow` rules stay in place.
+
+First deploy a BFF version that supports `frontend.seo.contentSignals`. Then add the following block to the tenant's existing BFF configuration, keeping its other SEO settings. No storefront changes are required.
+
+```json
+{
+  "frontend": {
+    "seo": {
+      "contentSignals": {
+        "aiTrain": false,
+        "search": true,
+        "aiInput": true
+      }
+    }
+  }
+}
+```
+
+This example opts out of model training (`aiTrain`) while allowing search indexing (`search`) and use as input for AI-generated answers (`aiInput`).
+
+All three fields must be booleans. A partial block fails configuration validation. Omit the entire `contentSignals` block to leave `robots.txt` unchanged. If `frontend.seo.globalNoIndex` is `true`, the BFF disallows crawling and omits the signal even when configured.
+
+Check the public storefront URL for each domain, replacing `www.example.com` with the actual host.
+
+```sh
+curl -fsSL https://www.example.com/robots.txt
+```
+
+With the example settings and indexing enabled, the response starts with these two lines.
+
+```text
+User-agent: *
+Content-Signal: ai-train=no, search=yes, ai-input=yes
+```
+
+If you receive an HTML challenge page, check the CDN's bot protection for `/robots.txt`. A scanner that receives the challenge cannot read the signal.
 
 ## 7. Per-client response transforms
 
